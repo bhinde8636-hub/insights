@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Sports Hall — Insights</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#0f1a33; --border:rgba(255,255,255,.08);
+      --text:#e8eefc; --muted:rgba(232,238,252,.7);
+      --pill:#162553;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:system-ui, Arial; background:var(--bg); color:var(--text);}
+    header{
+      display:flex; gap:12px; align-items:center; justify-content:space-between;
+      padding:16px 18px; background:var(--panel); border-bottom:1px solid var(--border);
+      position:sticky; top:0;
+    }
+    h1{margin:0; font-size:16px; letter-spacing:.2px;}
+    .sub{color:var(--muted); font-size:12px; margin-top:2px;}
+    .wrap{max-width:1150px; margin:0 auto; padding:16px 18px;}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:flex-end;}
+    select{
+      background:var(--pill); color:var(--text); border:1px solid var(--border);
+      padding:8px 10px; border-radius:12px; outline:none;
+    }
+    .grid-kpi{
+      display:grid; grid-template-columns:repeat(5, minmax(0,1fr));
+      gap:10px; margin-top:14px;
+    }
+    .card{
+      background:var(--panel); border:1px solid var(--border);
+      border-radius:16px; padding:12px;
+      box-shadow:0 8px 20px rgba(0,0,0,.18);
+    }
+    .label{color:var(--muted); font-size:12px; margin-bottom:6px;}
+    .value{font-size:20px; font-weight:800;}
+    .small{color:var(--muted); font-size:12px; margin-top:6px;}
+    .grid-main{
+      display:grid; grid-template-columns:1.2fr .8fr;
+      gap:10px; margin-top:10px;
+    }
+    .grid-charts{
+      display:grid; grid-template-columns:1fr 1fr;
+      gap:10px; margin-top:10px;
+    }
+    canvas{
+      background:var(--panel); border:1px solid var(--border);
+      border-radius:16px; padding:10px;
+    }
+    h2{margin:0 0 10px 0; font-size:14px;}
+    ul{list-style:none; padding:0; margin:0;}
+    li{
+      display:flex; justify-content:space-between; gap:10px;
+      padding:10px; border-top:1px solid var(--border);
+    }
+    .left{display:flex; flex-direction:column; gap:3px;}
+    .right{display:flex; flex-direction:column; align-items:flex-end; gap:3px;}
+    .pill{
+      display:inline-block; padding:4px 8px; border-radius:999px;
+      background:var(--pill); border:1px solid var(--border);
+      font-size:12px; color:var(--text);
+      width:fit-content;
+    }
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;}
+    @media (max-width: 980px){
+      .grid-kpi{grid-template-columns:repeat(2, minmax(0,1fr));}
+      .grid-main{grid-template-columns:1fr;}
+      .grid-charts{grid-template-columns:1fr;}
+      header{flex-direction:column; align-items:flex-start;}
+      .row{justify-content:flex-start;}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Insights Dashboard — Operational Metrics (Real-time)</h1>
+    <div class="sub" id="statusLine">Connecting…</div>
+  </div>
+
+  <div class="row">
+    <label class="sub">Time range</label>
+    <select id="timeRange">
+      <option value="24h">Last 24h</option>
+      <option value="7d" selected>Last 7 days</option>
+      <option value="month">This month</option>
+      <option value="all">All time</option>
+    </select>
+
+    <label class="sub">Resource</label>
+    <select id="resourceFilter">
+      <option value="all" selected>All</option>
+      <option value="badminton">Badminton</option>
+      <option value="pitch">Pitch</option>
+      <option value="hall">Hall</option>
+    </select>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- KPI cards -->
+  <div class="grid-kpi">
+    <div class="card">
+      <div class="label">Total requests (selected period)</div>
+      <div class="value" id="kpiTotal">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Pending</div>
+      <div class="value" id="kpiPending">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Approved</div>
+      <div class="value" id="kpiApproved">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Rejected</div>
+      <div class="value" id="kpiRejected">0</div>
+    </div>
+    <div class="card">
+      <div class="label">Cancelled</div>
+      <div class="value" id="kpiCancelled">0</div>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <!-- Performance metrics -->
+    <div class="card">
+      <h2>Performance metrics</h2>
+      <div class="grid-kpi" style="grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:0;">
+        <div class="card" style="box-shadow:none;">
+          <div class="label">Approval rate</div>
+          <div class="value" id="kpiApprovalRate">—</div>
+          <div class="small">Approved / (Approved + Rejected)</div>
+        </div>
+        <div class="card" style="box-shadow:none;">
+          <div class="label">Avg approval time</div>
+          <div class="value" id="kpiAvgApproval">—</div>
+          <div class="small">decisionAt − createdAt</div>
+        </div>
+        <div class="card" style="box-shadow:none;">
+          <div class="label">Requests in last 24h</div>
+          <div class="value" id="kpiLast24">0</div>
+          <div class="small">based on createdAt</div>
+        </div>
+      </div>
+      <div class="small" id="hintLine"></div>
+    </div>
+
+    <!-- Recent activity -->
+    <div class="card">
+      <h2>Recent activity (latest 10)</h2>
+      <ul id="activityList"></ul>
+    </div>
+  </div>
+
+  <!-- Demand insights charts -->
+  <div class="grid-charts">
+    <canvas id="peakHoursChart" height="220"></canvas>
+    <canvas id="resourceChart" height="220"></canvas>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import {
+    getFirestore, collection, onSnapshot, query, orderBy
+  } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+ // Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyCItQp7BINCbSuHmBhfFWTNkxUk7t1KQ5Q",
+  authDomain: "public-1114.firebaseapp.com",
+  projectId: "public-1114",
+  storageBucket: "public-1114.firebasestorage.app",
+  messagingSenderId: "227153579432",
+  appId: "1:227153579432:web:7c4867c5990acd9872e19d"
+};
+
+  // ========= 2) If your Firestore field names differ, change them here =========
+  const FIELDS = {
+    status: "status",
+    createdAt: "createdAt",
+    startAt: "startAt",         // booking start time (for peak hours)
+    resourceType: "resourceType",
+    decisionAt: "decisionAt"    // set by staff when approving/rejecting
+  };
+
+  // ========= Helpers =========
+  const $ = (id) => document.getElementById(id);
+  const norm = (v) => (v ?? "").toString().trim().toLowerCase();
+
+  function toDateAny(x){
+    if (!x) return null;
+    if (typeof x === "object" && typeof x.toDate === "function") return x.toDate(); // Firestore Timestamp
+    if (x instanceof Date) return x;
+    if (typeof x === "string") {
+      const d = new Date(x);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    return null;
+  }
+
+  function fmtPct(x){
+    if (x === null || x === undefined) return "—";
+    return (x * 100).toFixed(1) + "%";
+  }
+
+  function fmtDuration(ms){
+    if (!Number.isFinite(ms) || ms < 0) return "—";
+    const totalMin = Math.round(ms / 60000);
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h <= 0) return `${m}m`;
+    return `${h}h ${m}m`;
+  }
+
+  function matchesResource(b, selected){
+    if (selected === "all") return true;
+    const r = norm(b[FIELDS.resourceType]);
+    // Make matching forgiving
+    if (selected === "badminton") return r.includes("badminton") || r.includes("court");
+    if (selected === "pitch") return r.includes("pitch");
+    if (selected === "hall") return r.includes("hall");
+    return r === selected;
+  }
+
+  function statusBucket(s){
+    const x = norm(s);
+    if (["pending","requested","new"].includes(x)) return "pending";
+    if (["approved","accepted","confirmed","success"].includes(x)) return "approved";
+    if (["rejected","declined","denied"].includes(x)) return "rejected";
+    if (["cancelled","canceled"].includes(x)) return "cancelled";
+    return "pending"; // default
+  }
+
+  function getRangeStart(rangeKey){
+    const now = new Date();
+    if (rangeKey === "24h") return new Date(now.getTime() - 24*60*60*1000);
+    if (rangeKey === "7d") return new Date(now.getTime() - 7*24*60*60*1000);
+    if (rangeKey === "month") return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    return null; // all time
+  }
+
+  // ========= Firebase init =========
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+ const bookingsRef = collection(db, "bookingRequests");
+  const qBookings = query(bookingsRef, orderBy(FIELDS.createdAt, "desc"));
+
+  let allBookings = [];
+
+  // ========= Charts =========
+  const peakHoursChart = new Chart($("peakHoursChart"), {
+    type: "bar",
+    data: {
+      labels: Array.from({length:24}, (_,i)=> String(i).padStart(2,"0") + ":00"),
+      datasets: [{ label: "Requests", data: Array(24).fill(0) }]
+    },
+    options: {
+      plugins: { title: { display: true, text: "Peak booking hours (by start time)" } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  const resourceChart = new Chart($("resourceChart"), {
+    type: "doughnut",
+    data: {
+      labels: ["Badminton", "Pitch", "Hall", "Other"],
+      datasets: [{ data: [0,0,0,0] }]
+    },
+    options: {
+      plugins: { title: { display: true, text: "Requests by resource type" } }
+    }
+  });
+
+  // ========= UI -> recompute =========
+  $("timeRange").addEventListener("change", () => recompute());
+  $("resourceFilter").addEventListener("change", () => recompute());
+
+  function recompute(){
+    const rangeKey = $("timeRange").value;
+    const resourceKey = $("resourceFilter").value;
+
+    const rangeStart = getRangeStart(rangeKey);
+    const now = new Date();
+    const last24Start = new Date(now.getTime() - 24*60*60*1000);
+
+    // Filter: time range + resource
+    const filtered = allBookings.filter(b => {
+      const created = toDateAny(b[FIELDS.createdAt]);
+      if (!created) return false;
+      if (rangeStart && created < rangeStart) return false;
+      if (!matchesResource(b, resourceKey)) return false;
+      return true;
+    });
+
+    // KPI counts
+    const counts = { total: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0 };
+    counts.total = filtered.length;
+
+    for (const b of filtered){
+      const buck = statusBucket(b[FIELDS.status]);
+      counts[buck] = (counts[buck] ?? 0) + 1;
+    }
+
+    // Approval rate (Approved / (Approved + Rejected))
+    const denom = counts.approved + counts.rejected;
+    const approvalRate = denom ? (counts.approved / denom) : null;
+
+    // Avg approval time (decided = approved + rejected; needs decisionAt)
+    const decided = filtered.filter(b => {
+      const buck = statusBucket(b[FIELDS.status]);
+      if (!(buck === "approved" || buck === "rejected")) return false;
+      return !!toDateAny(b[FIELDS.createdAt]) && !!toDateAny(b[FIELDS.decisionAt]);
+    });
+    let avgMs = NaN;
+    if (decided.length){
+      const sum = decided.reduce((acc, b) => {
+        const c = toDateAny(b[FIELDS.createdAt]).getTime();
+        const d = toDateAny(b[FIELDS.decisionAt]).getTime();
+        return acc + (d - c);
+      }, 0);
+      avgMs = sum / decided.length;
+    }
+
+    // Requests in last 24h (still respects resource filter)
+    const last24 = allBookings.filter(b => {
+      const created = toDateAny(b[FIELDS.createdAt]);
+      if (!created) return false;
+      if (created < last24Start) return false;
+      if (!matchesResource(b, resourceKey)) return false;
+      return true;
+    }).length;
+
+    // Peak booking hours (group by hour of startAt, from filtered set)
+    const hourCounts = Array(24).fill(0);
+    for (const b of filtered){
+      const start = toDateAny(b[FIELDS.startAt]);
+      if (!start) continue;
+      hourCounts[start.getHours()]++;
+    }
+
+    // Requests by resource type (from filtered set)
+    let badminton=0, pitch=0, hall=0, other=0;
+    for (const b of filtered){
+      const r = norm(b[FIELDS.resourceType]);
+      if (r.includes("badminton") || r.includes("court")) badminton++;
+      else if (r.includes("pitch")) pitch++;
+      else if (r.includes("hall")) hall++;
+      else other++;
+    }
+
+    // Recent activity feed (latest 10 from filtered by createdAt desc)
+    const activity = [...filtered]
+      .sort((a,b) => {
+        const da = toDateAny(a[FIELDS.createdAt])?.getTime() ?? 0;
+        const db = toDateAny(b[FIELDS.createdAt])?.getTime() ?? 0;
+        return db - da;
+      })
+      .slice(0, 10);
+
+    // ===== Render KPIs =====
+    $("kpiTotal").textContent = counts.total;
+    $("kpiPending").textContent = counts.pending;
+    $("kpiApproved").textContent = counts.approved;
+    $("kpiRejected").textContent = counts.rejected;
+    $("kpiCancelled").textContent = counts.cancelled;
+
+    $("kpiApprovalRate").textContent = approvalRate === null ? "—" : fmtPct(approvalRate);
+    $("kpiAvgApproval").textContent = decided.length ? fmtDuration(avgMs) : "—";
+    $("kpiLast24").textContent = last24;
+
+    // Helpful hint (debugging)
+    $("hintLine").textContent =
+      decided.length
+        ? `Avg approval time computed from ${decided.length} decided requests (approved/rejected with decisionAt).`
+        : `Avg approval time needs decisionAt on approved/rejected bookings (set this in staff.html).`;
+
+    // ===== Update charts =====
+    peakHoursChart.data.datasets[0].data = hourCounts;
+    peakHoursChart.update();
+
+    resourceChart.data.datasets[0].data = [badminton, pitch, hall, other];
+    resourceChart.update();
+
+    // ===== Activity feed =====
+    const ul = $("activityList");
+    ul.innerHTML = "";
+
+    if (!activity.length){
+      ul.innerHTML = `<li><div class="left"><span class="pill">No results</span><span class="small">Try “All time” or “All resources”.</span></div></li>`;
+    } else {
+      for (const b of activity){
+        const created = toDateAny(b[FIELDS.createdAt]);
+        const decidedAt = toDateAny(b[FIELDS.decisionAt]);
+        const s = statusBucket(b[FIELDS.status]);
+        const res = b[FIELDS.resourceType] ?? "—";
+        const when = created ? created.toLocaleString() : "—";
+        const decidedTxt = decidedAt ? ` · decided ${decidedAt.toLocaleString()}` : "";
+
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div class="left">
+            <span class="pill">${s.toUpperCase()}</span>
+            <span class="small">${res}</span>
+          </div>
+          <div class="right">
+            <span class="small mono">${when}</span>
+            <span class="small">${decidedTxt}</span>
+          </div>
+        `;
+        ul.appendChild(li);
+      }
+    }
+  }
+
+  // ========= Real-time listener =========
+  onSnapshot(qBookings, (snap) => {
+    allBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    $("statusLine").textContent =
+      `Live connected · ${allBookings.length} bookings loaded · updated ${new Date().toLocaleTimeString()}`;
+    recompute();
+  }, (err) => {
+    console.error(err);
+    $("statusLine").textContent = "Firestore error — check console and rules.";
+    alert("Firestore read error. Check console + Firestore rules.");
+  });
+</script>
+
+</body>
+</html>
